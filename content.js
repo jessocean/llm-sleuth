@@ -63,6 +63,57 @@ const AI_MARKERS = {
     'however', 'therefore', 'consequently', 'accordingly', 'subsequently',
     'conversely', 'alternatively', 'similarly', 'likewise', 'meanwhile',
     'nevertheless', 'nonetheless', 'moreover', 'furthermore', 'additionally'
+  ],
+
+  // "Conversational AI" phrases - modern LLM patterns trying to sound human
+  conversationalAI: [
+    'gave me pause', 'gives me pause', 'give me pause',
+    'baked into', 'baked in',
+    'the message is clear', 'sends a message', 'sends a few messages',
+    'it says:', 'it says that', 'what it says is',
+    'here\'s the thing', 'here\'s why', 'here\'s what',
+    'the reality is', 'the truth is', 'the fact is',
+    'let me be clear', 'make no mistake', 'to be clear',
+    'full stop', 'period.', '. period',
+    'imagine if', 'consider this', 'picture this',
+    'treated as', 'viewed as', 'seen as',
+    'if anything,', 'in fact,',
+    'cost-prohibitive', 'cost-effective', 'time-sensitive',
+    'evangelize', 'value proposition', 'pain point', 'pain points',
+    'at the end of the day', 'when all is said and done',
+    'the bottom line', 'bottom line is',
+    'speaks volumes', 'speaks to',
+    'raises questions', 'begs the question',
+    'it\'s no secret', 'no secret that',
+    'worth mentioning', 'bears mentioning',
+    'cannot be overstated', 'can\'t be overstated',
+    'food for thought', 'pause for thought',
+    'a few things at once', 'multiple things at once',
+    'double that', 'triple that',
+    'and here\'s why', 'and that\'s',
+    'not make them', 'not making them',
+    'brings more value', 'bring more value', 'add value', 'adds value',
+    'loyal members', 'loyal customers', 'loyal readers',
+    'return visits', 'repeat visits',
+    'regardless of how many', 'no matter how many',
+    'one flat', 'flat rate',
+    'walks through the door', 'walk through the door',
+    'discouraging', 'encouraging'
+  ],
+
+  // Interpretive/analytical framing (AI loves to interpret and explain)
+  interpretiveFraming: [
+    'what this means is', 'what this tells us',
+    'this is significant because', 'this matters because',
+    'the implication is', 'the implications are',
+    'subtle but', 'quietly',
+    'a revealing', 'revealing message', 'revealing sign',
+    'underlying message', 'underlying assumption',
+    'unspoken', 'unsaid', 'unstated',
+    'between the lines', 'reading between',
+    'coded language', 'coded message',
+    'dog whistle', 'signal',
+    'normalizes', 'normalizing', 'normalization'
   ]
 };
 
@@ -103,6 +154,20 @@ function calculateAIScore(text) {
     }
   });
 
+  // Check for "conversational AI" phrases (high weight - these are very distinctive)
+  AI_MARKERS.conversationalAI.forEach(phrase => {
+    if (lowerText.includes(phrase.toLowerCase())) {
+      score += 3;
+    }
+  });
+
+  // Check for interpretive framing (high weight)
+  AI_MARKERS.interpretiveFraming.forEach(phrase => {
+    if (lowerText.includes(phrase.toLowerCase())) {
+      score += 2.5;
+    }
+  });
+
   // Check for transition word overuse
   let transitionCount = 0;
   AI_MARKERS.transitions.forEach(word => {
@@ -112,13 +177,16 @@ function calculateAIScore(text) {
   });
   // Only penalize if EXCESSIVE transitions (more than 1 per 2 sentences)
   if (transitionCount / sentenceCount > 0.5) {
-    score += transitionCount * 1;
+    score += transitionCount * 0.8;
   }
 
-  // Check for excessive semicolons and em-dashes (AI loves these)
+  // Check for semicolons and em-dashes (reduced weight - humans use these too)
   const semicolons = (text.match(/;/g) || []).length;
   const emDashes = (text.match(/—/g) || []).length;
-  score += (semicolons + emDashes) * 1.5;
+  // Only penalize heavy use, not moderate use
+  if (semicolons + emDashes > 3) {
+    score += (semicolons + emDashes - 3) * 0.5;
+  }
 
   // Check for numbered/bulleted list patterns
   const listPatterns = (text.match(/^\d+\.|^•|^-\s/gm) || []).length;
@@ -136,10 +204,10 @@ function calculateAIScore(text) {
     score += (colons - 1) * 0.8;
   }
 
-  // Check for parenthetical asides (common in AI text)
+  // Check for parenthetical asides (reduced weight - many human writers use these)
   const parentheticals = (text.match(/\([^)]+\)/g) || []).length;
-  if (parentheticals > 2) {
-    score += (parentheticals - 2) * 1;
+  if (parentheticals > 4) {
+    score += (parentheticals - 4) * 0.3;
   }
 
   // Check for quote usage patterns (AI often uses quotes for emphasis)
@@ -167,12 +235,17 @@ function calculateAIScore(text) {
   if (AI_MARKERS.starters.some(phrase => lowerText.includes(phrase.toLowerCase()))) signalTypes++;
   if (AI_MARKERS.hedging.some(phrase => lowerText.includes(phrase.toLowerCase()))) signalTypes++;
   if (AI_MARKERS.formalPhrases.some(phrase => lowerText.includes(phrase.toLowerCase()))) signalTypes++;
+  if (AI_MARKERS.conversationalAI.some(phrase => lowerText.includes(phrase.toLowerCase()))) signalTypes++;
+  if (AI_MARKERS.interpretiveFraming.some(phrase => lowerText.includes(phrase.toLowerCase()))) signalTypes++;
   if (transitionCount / sentenceCount > 0.5) signalTypes++;
-  if (semicolons + emDashes > 1) signalTypes++;
 
   // Require at least 2 different signal types to avoid false positives
   // Single indicators (like one transition word) shouldn't trigger
-  if (signalTypes < 2) {
+  // But conversationalAI or interpretiveFraming patterns are strong signals on their own
+  const hasStrongSignal = AI_MARKERS.conversationalAI.some(phrase => lowerText.includes(phrase.toLowerCase())) ||
+                          AI_MARKERS.interpretiveFraming.some(phrase => lowerText.includes(phrase.toLowerCase()));
+
+  if (signalTypes < 2 && !hasStrongSignal) {
     score = score * 0.3;
   }
 
@@ -246,8 +319,8 @@ function highlightAIText() {
       const score = calculateAIScore(text);
 
       // Threshold for highlighting (adjust sensitivity here)
-      // Lower threshold = more strict detection
-      if (score > 1.5) {
+      // Lower threshold = more sensitive detection
+      if (score > 1.2) {
         block.classList.add('ai-text-highlight');
         block.setAttribute('data-ai-score', score.toFixed(2));
         highlightedCount++;
