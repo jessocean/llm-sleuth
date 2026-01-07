@@ -1,0 +1,46 @@
+/* Grey overlay for AI-detected text */
+.ai-text-highlight {
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.ai-text-highlight::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(128, 128, 128, 0.4);
+  pointer-events: none;
+  z-index: 1;
+  mix-blend-mode: multiply;
+}
+
+/* Make text harder to read with grey tint and reduced contrast */
+.ai-text-highlight {
+  color: #666 !important;
+  opacity: 0.7;
+}
+
+/* Add a subtle border to make it more obvious */
+.ai-text-highlight {
+  border-left: 3px solid rgba(128, 128, 128, 0.5);
+  padding-left: 8px;
+}
+
+/* Show AI score on hover (optional - for debugging/awareness) */
+.ai-text-highlight:hover::after {
+  content: 'AI Score: ' attr(data-ai-score);
+  position: absolute;
+  top: -25px;
+  left: 0;
+  background: rgba(0, 0, 0, 0.8);
+  color: white;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+  z-index: 10000;
+  font-family: system-ui, -apple-system, sans-serif;
+}

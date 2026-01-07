@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Icon Generator</title>
+</head>
+<body>
+  <h1>Extension Icon Generator</h1>
+  <p>Click the buttons below to download the required icon files:</p>
+  <button onclick="createIcon(16)">Download icon16.png</button>
+  <button onclick="createIcon(48)">Download icon48.png</button>
+  <button onclick="createIcon(128)">Download icon128.png</button>
+
+  <script>
+    function createIcon(size) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Grey background
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, size, size);
+
+      // White "AI" text
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `bold ${size * 0.4}px Arial`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('AI', size / 2, size / 2);
+
+      // Add a red slash through it
+      ctx.strokeStyle = '#FF0000';
+      ctx.lineWidth = size * 0.1;
+      ctx.beginPath();
+      ctx.moveTo(size * 0.2, size * 0.2);
+      ctx.lineTo(size * 0.8, size * 0.8);
+      ctx.stroke();
+
+      // Download
+      canvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `icon${size}.png`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+    }
+  </script>
+</body>
+</html>
