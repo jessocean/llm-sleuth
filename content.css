@@ -1,4 +1,4 @@
-/* Grey overlay for AI-detected text */
+/* Grey overlay for AI-detected text - Light mode */
 .ai-text-highlight {
   position: relative;
   transition: all 0.3s ease;
@@ -29,6 +29,35 @@
   padding-left: 8px;
 }
 
+/* Dark mode adjustments */
+@media (prefers-color-scheme: dark) {
+  .ai-text-highlight::before {
+    background-color: rgba(180, 180, 180, 0.5);
+    mix-blend-mode: screen;
+  }
+
+  .ai-text-highlight {
+    color: #999 !important;
+    opacity: 0.6;
+  }
+
+  .ai-text-highlight {
+    border-left: 3px solid rgba(180, 180, 180, 0.6);
+  }
+}
+
+/* Also detect dark mode via common dark background patterns */
+.ai-text-highlight.dark-mode::before {
+  background-color: rgba(180, 180, 180, 0.5);
+  mix-blend-mode: screen;
+}
+
+.ai-text-highlight.dark-mode {
+  color: #999 !important;
+  opacity: 0.6;
+  border-left: 3px solid rgba(180, 180, 180, 0.6);
+}
+
 /* Show AI score on hover (optional - for debugging/awareness) */
 .ai-text-highlight:hover::after {
   content: 'AI Score: ' attr(data-ai-score);
@@ -43,4 +72,16 @@
   white-space: nowrap;
   z-index: 10000;
   font-family: system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ai-text-highlight:hover::after {
+    background: rgba(255, 255, 255, 0.9);
+    color: black;
+  }
+}
+
+.ai-text-highlight.dark-mode:hover::after {
+  background: rgba(255, 255, 255, 0.9);
+  color: black;
 }

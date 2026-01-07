@@ -255,6 +255,82 @@ function calculateAIScore(text) {
   return normalizedScore;
 }
 
+// Check if page is in dark mode
+function isDarkMode() {
+  // Check CSS media query
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    return true;
+  }
+
+  // Check body/html background color
+  const bodyBg = window.getComputedStyle(document.body).backgroundColor;
+  const htmlBg = window.getComputedStyle(document.documentElement).backgroundColor;
+
+  function isColorDark(color) {
+    if (!color || color === 'transparent' || color === 'rgba(0, 0, 0, 0)') return null;
+    const match = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+      const [, r, g, b] = match.map(Number);
+      // Calculate luminance - dark if below threshold
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b);
+      return luminance < 128;
+    }
+    return null;
+  }
+
+  const bodyDark = isColorDark(bodyBg);
+  const htmlDark = isColorDark(htmlBg);
+
+  return bodyDark === true || htmlDark === true;
+}
+
+// Check if element is a title, link, or navigation element that should be skipped
+function shouldSkipElement(element) {
+  const tagName = element.tagName.toLowerCase();
+
+  // Skip headings (titles)
+  if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tagName)) {
+    return true;
+  }
+
+  // Skip if element is or is inside a link
+  if (tagName === 'a' || element.closest('a')) {
+    return true;
+  }
+
+  // Skip navigation elements
+  if (element.closest('nav') || element.closest('[role="navigation"]')) {
+    return true;
+  }
+
+  // Skip elements with link-like classes (common in search results)
+  const className = (element.className || '').toLowerCase();
+  if (className.includes('title') || className.includes('link') ||
+      className.includes('url') || className.includes('breadcrumb') ||
+      className.includes('nav') || className.includes('menu') ||
+      className.includes('header') || className.includes('cite')) {
+    return true;
+  }
+
+  // Skip short text blocks (likely titles/snippets, not full content)
+  const text = element.textContent || '';
+  const wordCount = text.trim().split(/\s+/).length;
+  if (wordCount < 20) {
+    return true;
+  }
+
+  // Skip elements that contain mostly links
+  const linkText = Array.from(element.querySelectorAll('a'))
+    .map(a => a.textContent || '')
+    .join('').length;
+  const totalText = text.length;
+  if (totalText > 0 && linkText / totalText > 0.5) {
+    return true;
+  }
+
+  return false;
+}
+
 // Find text nodes and their parent elements
 function findTextBlocks() {
   const blocks = [];
@@ -290,7 +366,10 @@ function findTextBlocks() {
     }
 
     if (parent && !parent.hasAttribute('data-ai-checked')) {
-      blocks.push(parent);
+      // Skip titles, links, and navigation elements
+      if (!shouldSkipElement(parent)) {
+        blocks.push(parent);
+      }
       parent.setAttribute('data-ai-checked', 'true');
     }
   }
@@ -306,12 +385,13 @@ function highlightAIText() {
     if (!enabled) {
       // Remove all highlights
       document.querySelectorAll('.ai-text-highlight').forEach(el => {
-        el.classList.remove('ai-text-highlight');
+        el.classList.remove('ai-text-highlight', 'dark-mode');
       });
       return;
     }
 
     const blocks = findTextBlocks();
+    const darkMode = isDarkMode();
     let highlightedCount = 0;
 
     blocks.forEach(block => {
@@ -322,6 +402,9 @@ function highlightAIText() {
       // Lower threshold = more sensitive detection
       if (score > 1.2) {
         block.classList.add('ai-text-highlight');
+        if (darkMode) {
+          block.classList.add('dark-mode');
+        }
         block.setAttribute('data-ai-score', score.toFixed(2));
         highlightedCount++;
       }
